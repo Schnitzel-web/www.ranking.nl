@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ranking.nl</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+
+        /* Algemene Instellingen */
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0; padding: 0;
+            background-color: #0f1115;
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+            line-height: 1.6;
+        }
+
+        /* Pagina Management */
+        .page { display: none; min-height: 100vh; }
+        .page.active { display: block; }
+
+        /* Navigatiebalk */
+        nav {
+            position: fixed; top: 0; left: 0; width: 100%; height: 70px;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 5%; box-sizing: border-box; z-index: 1000;
+            background-color: rgba(15, 17, 21, 0.95);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-left { display: flex; align-items: center; gap: 20px; }
+        .logo {
+            font-weight: 800; font-size: 1.5rem; letter-spacing: -1px;
+            color: #ffffff; text-decoration: none; display: flex;
+            align-items: center; gap: 8px; cursor: pointer; white-space: nowrap;
+        }
+        .stars-logo {
+            color: #FFD700; font-size: 1.1rem; letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+
+        .nav-filter { display: flex; align-items: center; }
+        .category-select-nav {
+            background: rgba(255, 255, 255, 0.1); color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2); padding: 8px 12px;
+            border-radius: 8px; font-family: inherit; font-size: 0.85rem;
+            cursor: pointer; outline: none; transition: all 0.2s; min-width: 140px;
+        }
+
+        .nav-links { display: flex; gap: 2rem; }
+        .nav-links a {
+            text-decoration: none; color: #a0a0a0; font-size: 0.9rem;
+            font-weight: 500; transition: color 0.2s; cursor: pointer;
+        }
+        .nav-links a:hover { color: #ffffff; }
+
+        /* Hero Sectie */
+        .hero {
+            height: 100vh; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+            padding: 0 20px; background: radial-gradient(circle at center, #1a1e26 0%, #0f1115 100%);
+        }
+        h1 {
+            font-size: clamp(3.5rem, 12vw, 7rem); margin: 0;
+            font-weight: 800; letter-spacing: -4px;
+            background: linear-gradient(180deg, #ffffff 0%, #a0a0a0 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .hero p {
+            font-size: clamp(1rem, 4vw, 1.5rem); color: #3b82f6;
+            font-weight: 600; margin-top: 1rem; letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Content Secties */
+        section { padding: 100px 5%; max-width: 1000px; margin: 0 auto; }
+        h2 { font-size: 2.5rem; font-weight: 700; margin-bottom: 2rem; color: #ffffff; }
+
+        /* Contact Sectie */
+        .contact-form {
+            background: #1a1e26; padding: 40px; border-radius: 12px;
+            margin-top: 2rem; position: relative;
+        }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #a0a0a0; }
+        .form-group input, .form-group textarea {
+            width: 100%; padding: 12px; background: #0f1115;
+            border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px;
+            color: white; font-family: inherit; box-sizing: border-box;
+        }
+        .success-message {
+            display: none; background: rgba(16, 185, 129, 0.1);
+            color: #10b981; padding: 15px; border-radius: 6px;
+            border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 20px;
+            font-weight: 600; text-align: center;
+        }
+
+        .btn {
+            background: #3b82f6; color: white; padding: 12px 24px;
+            border: none; border-radius: 6px; font-weight: 600;
+            cursor: pointer; transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+
+        /* Rankings Grid */
+        .rankings-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 2rem; margin-top: 2rem;
+        }
+        .blog-card {
+            background-color: #1a1e26; border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 2.5rem; border-radius: 12px; position: relative;
+        }
+        .card-rating { color: #FFD700; margin-bottom: 10px; font-size: 1.1rem; }
+        .delete-btn {
+            position: absolute; top: 15px; right: 15px; background: #ef4444;
+            color: white; border: none; border-radius: 4px; padding: 6px 10px;
+            font-size: 0.75rem; cursor: pointer; font-weight: 600;
+        }
+        .category {
+            color: #3b82f6; font-size: 0.75rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; display: block;
+        }
+
+        /* Admin Paneel */
+        .admin-section {
+            background: #11141b; padding: 40px; border-radius: 12px; margin-top: 40px;
+        }
+        .message-item {
+            background: #1a1e26; padding: 20px; border-radius: 8px;
+            margin-bottom: 15px; border-left: 4px solid #374151;
+            position: relative; transition: all 0.3s ease;
+        }
+        .message-item.in-progress {
+            border-left-color: #3b82f6; background: rgba(59, 130, 246, 0.05);
+        }
+        .status-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 4px;
+            font-size: 0.65rem; font-weight: 800; text-transform: uppercase;
+            margin-bottom: 10px; background: #374151; color: #a0a0a0;
+        }
+        .status-badge.active { background: #3b82f6; color: white; }
+        .admin-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .action-btn {
+            padding: 6px 12px; border-radius: 4px; font-size: 0.75rem;
+            font-weight: 600; cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-work { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+        .btn-del { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
+
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center;
+            align-items: center; backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: #1a1e26; padding: 40px; border-radius: 12px;
+            width: 100%; max-width: 400px; text-align: center;
+        }
+
+        .admin-footer { text-align: center; padding: 40px 0; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+        .admin-btn {
+            background: transparent; color: #4b5563; border: 1px solid #4b5563;
+            padding: 6px 12px; font-size: 0.7rem; border-radius: 4px; cursor: pointer;
+        }
+
+        @media (max-width: 900px) { .nav-filter { display: none; } }
+    </style>
+</head>
+<body onload="initApp()">
+
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Beheerder Toegang</h3>
+            <div class="form-group">
+                <input type="password" id="admin-code-input" placeholder="Code" style="text-align: center;">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" onclick="verifyAdminCode()" style="flex: 2;">Inloggen</button>
+                <button class="btn" onclick="closeLoginModal()" style="flex: 1; background: #374151;">Sluiten</button>
+            </div>
+            <p id="login-error" style="color: #ef4444; display: none;">Toegang geweigerd.</p>
+        </div>
+    </div>
+
+    <nav>
+        <div class="nav-left">
+            <div onclick="showPage('home')" class="logo">
+                ranking <span class="stars-logo">★★★★★</span>
+            </div>
+            <div class="nav-filter">
+                <select id="category-filter" class="category-select-nav" onchange="applyFilter()">
+                    <option value="alle">Categorie zoeken...</option>
+                </select>
+            </div>
+        </div>
+        <div class="nav-links">
+            <a onclick="showPage('home')">home</a>
+            <a onclick="showPage('rankings')">rankings</a>
+            <a onclick="showPage('home', 'contact')">contact</a>
+        </div>
+    </nav>
+
+    <!-- HOME -->
+    <div id="home" class="page active">
+        <section class="hero">
+            <h1>ranking.nl</h1>
+            <p>speciaal tegen de keuzestress</p>
+        </section>
+
+        <section id="contact">
+            <h2>contact</h2>
+            <div class="contact-form">
+                <div id="contact-success" class="success-message">Bedankt voor je bericht!</div>
+                <div id="contact-fields">
+                    <div class="form-group">
+                        <label>Naam</label>
+                        <input type="text" id="contact-name">
+                    </div>
+                    <div class="form-group">
+                        <label>Bericht (aanvraag)</label>
+                        <textarea id="contact-msg" rows="4"></textarea>
+                    </div>
+                    <button class="btn" onclick="sendContact()">Verstuur bericht</button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="admin-footer">
+            <button class="admin-btn" onclick="openLoginModal()">beheerder</button>
+        </footer>
+    </div>
+
+    <!-- RANKINGS -->
+    <div id="rankings" class="page">
+        <section>
+            <h2 id="rankings-title">Rankings</h2>
+            <div class="rankings-grid" id="rankings-container"></div>
+        </section>
+    </div>
+
+    <!-- ADMIN -->
+    <div id="admin" class="page">
+        <section>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>Beheerderspaneel</h2>
+                <button class="admin-btn" onclick="logoutAdmin()">Uitloggen</button>
+            </div>
+            
+            <div class="admin-section">
+                <h3>Aanvragen & Berichten</h3>
+                <div id="messages-list">Laden...</div>
+            </div>
+
+            <div class="admin-section">
+                <h3>Nieuw Artikel</h3>
+                <div class="form-group"><input type="text" id="new-cat" placeholder="Categorie"></div>
+                <div class="form-group"><input type="text" id="new-title" placeholder="Titel"></div>
+                <div class="form-group"><textarea id="new-desc" rows="3" placeholder="Beschrijving"></textarea></div>
+                <button class="btn" onclick="addRanking()">Publiceren</button>
+            </div>
+
+            <div class="admin-section">
+                <h3>Bestaande Artikelen</h3>
+                <div class="rankings-grid" id="admin-rankings-list"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Firebase configuratie
+        const firebaseConfig = JSON.parse(__firebase_config);
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ranking-nl-default';
+
+        const ADMIN_CODE = "22413";
+        let isAdminAuthenticated = false;
+        let activeCategoryFilter = "alle";
+        let user = null;
+
+        // Collectie paden
+        const rankingsCol = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('rankings');
+        const messagesCol = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('messages');
+
+        async function initApp() {
+            // Auth regelen
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await auth.signInWithCustomToken(__initial_auth_token);
+            } else {
+                await auth.signInAnonymously();
+            }
+
+            auth.onAuthStateChanged((u) => {
+                user = u;
+                if (user) {
+                    loadData();
+                }
+            });
+        }
+
+        function loadData() {
+            // Live luisteren naar rankings
+            rankingsCol.onSnapshot((snapshot) => {
+                const data = [];
+                snapshot.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
+                window.allRankings = data;
+                updateCategoryDropdown(data);
+                renderRankings(data, false);
+                if (isAdminAuthenticated) renderRankings(data, true);
+            });
+
+            // Live luisteren naar berichten (voor admin)
+            messagesCol.onSnapshot((snapshot) => {
+                const msgs = [];
+                snapshot.forEach(doc => msgs.push({ id: doc.id, ...doc.data() }));
+                window.allMessages = msgs;
+                if (isAdminAuthenticated) renderMessages(msgs);
+            });
+        }
+
+        function getStarHtml(rating) {
+            let html = '';
+            for (let i = 1; i <= 5; i++) {
+                if (rating >= i) html += '★'; 
+                else if (rating >= i - 0.5) html += '⯪'; 
+                else html += '☆'; 
+            }
+            return html;
+        }
+
+        function updateCategoryDropdown(data) {
+            const dropdown = document.getElementById('category-filter');
+            const categories = [...new Set(data.map(r => r.cat))].sort();
+            let html = '<option value="alle">Categorie zoeken...</option>';
+            categories.forEach(cat => {
+                html += `<option value="${cat}" ${activeCategoryFilter === cat ? 'selected' : ''}>${cat}</option>`;
+            });
+            dropdown.innerHTML = html;
+        }
+
+        function applyFilter() {
+            activeCategoryFilter = document.getElementById('category-filter').value;
+            if (!document.getElementById('rankings').classList.contains('active')) showPage('rankings');
+            else renderRankings(window.allRankings, false);
+        }
+
+        async function sendContact() {
+            const nameEl = document.getElementById('contact-name');
+            const msgEl = document.getElementById('contact-msg');
+            if (!nameEl.value || !msgEl.value) return;
+
+            await messagesCol.add({
+                name: nameEl.value,
+                msg: msgEl.value,
+                date: new Date().toLocaleString(),
+                status: 'nieuw',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            document.getElementById('contact-fields').style.display = "none";
+            document.getElementById('contact-success').style.display = "block";
+            setTimeout(() => {
+                nameEl.value = ''; msgEl.value = '';
+                document.getElementById('contact-fields').style.display = "block";
+                document.getElementById('contact-success').style.display = "none";
+            }, 3000);
+        }
+
+        async function toggleProgress(id, currentStatus) {
+            const newStatus = currentStatus === 'nieuw' ? 'bezig' : 'nieuw';
+            await messagesCol.doc(id).update({ status: newStatus });
+        }
+
+        async function deleteMessage(id) {
+            await messagesCol.doc(id).delete();
+        }
+
+        function renderMessages(msgs) {
+            const list = document.getElementById('messages-list');
+            if (msgs.length === 0) {
+                list.innerHTML = '<p>Geen aanvragen.</p>';
+                return;
+            }
+            // Sorteren op timestamp (nieuwste boven)
+            msgs.sort((a,b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+            
+            list.innerHTML = msgs.map(m => {
+                const isWorking = m.status === 'bezig';
+                return `
+                <div class="message-item ${isWorking ? 'in-progress' : ''}">
+                    <span class="status-badge ${isWorking ? 'active' : ''}">
+                        ${isWorking ? '✓ Wordt aan gewerkt' : 'Nieuw'}
+                    </span>
+                    <br>
+                    <strong>${m.name}</strong> <small style="color:#666;">(${m.date})</small>
+                    <p>${m.msg}</p>
+                    <div class="admin-actions">
+                        <button class="action-btn btn-work" onclick="toggleProgress('${m.id}', '${m.status}')">
+                            ${isWorking ? 'Reset status' : 'Start project'}
+                        </button>
+                        <button class="action-btn btn-del" onclick="deleteMessage('${m.id}')">Verwijder</button>
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+        async function addRanking() {
+            const cat = document.getElementById('new-cat').value;
+            const title = document.getElementById('new-title').value;
+            const desc = document.getElementById('new-desc').value;
+            if (cat && title && desc) {
+                await rankingsCol.add({ cat, title, desc, rating: 5, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+                document.getElementById('new-cat').value = '';
+                document.getElementById('new-title').value = '';
+                document.getElementById('new-desc').value = '';
+            }
+        }
+
+        async function deleteRanking(id) {
+            await rankingsCol.doc(id).delete();
+        }
+
+        function renderRankings(data, isAdminMode) {
+            const containerId = isAdminMode ? 'admin-rankings-list' : 'rankings-container';
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            
+            let displayed = isAdminMode ? data : (activeCategoryFilter === "alle" ? data : data.filter(r => r.cat === activeCategoryFilter));
+            
+            if (!isAdminMode) document.getElementById('rankings-title').innerText = activeCategoryFilter === "alle" ? "Rankings" : `Rankings: ${activeCategoryFilter}`;
+
+            container.innerHTML = displayed.map(r => `
+                <article class="blog-card">
+                    ${isAdminMode ? `<button class="delete-btn" onclick="deleteRanking('${r.id}')">×</button>` : ''}
+                    <div class="card-rating">${getStarHtml(r.rating || 0)}</div>
+                    <span class="category">${r.cat}</span>
+                    <h3>${r.title}</h3>
+                    <p style="color: #a0a0a0; font-size: 0.9rem;">${r.desc}</p>
+                </article>
+            `).join('');
+        }
+
+        function showPage(pageId, sectionId) {
+            if (pageId === 'admin' && !isAdminAuthenticated) { openLoginModal(); return; }
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            if (sectionId) document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth' });
+            else window.scrollTo({ top: 0, behavior: 'auto' });
+            
+            if (pageId === 'admin') { renderRankings(window.allRankings, true); renderMessages(window.allMessages); }
+            if (pageId === 'rankings') renderRankings(window.allRankings, false);
+        }
+
+        function verifyAdminCode() {
+            if (document.getElementById('admin-code-input').value === ADMIN_CODE) {
+                isAdminAuthenticated = true;
+                closeLoginModal();
+                showPage('admin');
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+            }
+        }
+
+        function openLoginModal() { document.getElementById('login-modal').style.display = 'flex'; }
+        function closeLoginModal() { document.getElementById('login-modal').style.display = 'none'; }
+        function logoutAdmin() { isAdminAuthenticated = false; showPage('home'); }
+    </script>
+</body>
+</html>
